@@ -138,6 +138,13 @@ class _LoginScreenState extends State<LoginScreen> {
                   ),
                   const SizedBox(height: 24),
 
+                  const SizedBox(height: 12),
+                  OutlinedButton(
+                    onPressed: () {
+                      Navigator.pushReplacementNamed(context, '/home');
+                    },
+                    child: const Text('Entrar en Modo Demo (Sin Backend)'),
+                  ),
                   // Botón de login
                   Consumer<AuthProvider>(
                     builder: (context, authProvider, child) {
