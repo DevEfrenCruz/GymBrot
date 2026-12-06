@@ -221,8 +221,8 @@ class ProfileScreen extends StatelessWidget {
                 subtitle: Text('${user.currentXp}'),
               ),
               ListTile(
-                leading: const Icon(Icons.local_fire_department,
-                    color: Colors.red),
+                leading:
+                    const Icon(Icons.local_fire_department, color: Colors.red),
                 title: const Text('Racha actual'),
                 subtitle: Text('${user.currentStreak ?? 0}'),
               ),

@@ -1,23 +1,40 @@
-import 'package:flutter/material.dart';
+import 'package:flutter/foundation.dart';
 import '../models/progress_models.dart';
-import '../services/api_service.dart';
+import '../models/meal_analysis_model.dart';
+import '../services/api_service_gymbrot.dart';
 
 class ProgressProvider with ChangeNotifier {
-  List<XpTransactionDto> _xpHistory = [];
+  final List<XpTransactionDto> _xpHistory = [];
   int _currentXp = 0;
-  List<UserAchievementDto> _achievements = [];
-  List<AchievementDto> _availableAchievements = [];
-  List<ChallengeDto> _challenges = [];
-  List<UserChallengeDto> _myChallenges = [];
-  List<RewardDto> _rewards = [];
-  List<UserRewardDto> _myRewards = [];
+  int _currentLevel = 1;
+  int _targetCaloriesIn = 2000;
+  int _scansUsedToday = 0;
+  int? _scansLimit = 2;
+  String _planTier = 'free';
+
+  List<JsonMap> _backendTodayMeals = [];
+  final List<UserAchievementDto> _achievements = [];
+  final List<AchievementDto> _availableAchievements = [];
+  final List<ChallengeDto> _challenges = [];
+  final List<UserChallengeDto> _myChallenges = [];
+  final List<RewardDto> _rewards = [];
+  final List<UserRewardDto> _myRewards = [];
   DailyStatDto? _todayStats;
-  List<DailyStatDto> _weeklyStats = [];
+  final List<DailyStatDto> _weeklyStats = [];
+  final List<MealAnalysis> _todayMeals = [];
+
   bool _isLoading = false;
   String? _errorMessage;
 
   List<XpTransactionDto> get xpHistory => _xpHistory;
   int get currentXp => _currentXp;
+  int get currentLevel => _currentLevel;
+  int get targetCaloriesIn => _targetCaloriesIn;
+  int get scansUsedToday => _scansUsedToday;
+  int? get scansLimit => _scansLimit;
+  String get planTier => _planTier;
+  List<JsonMap> get backendTodayMeals => _backendTodayMeals;
+
   List<UserAchievementDto> get achievements => _achievements;
   List<AchievementDto> get availableAchievements => _availableAchievements;
   List<ChallengeDto> get challenges => _challenges;
@@ -26,6 +43,7 @@ class ProgressProvider with ChangeNotifier {
   List<UserRewardDto> get myRewards => _myRewards;
   DailyStatDto? get todayStats => _todayStats;
   List<DailyStatDto> get weeklyStats => _weeklyStats;
+  List<MealAnalysis> get todayMeals => _todayMeals;
   bool get isLoading => _isLoading;
   String? get errorMessage => _errorMessage;
 
@@ -39,340 +57,136 @@ class ProgressProvider with ChangeNotifier {
     notifyListeners();
   }
 
-  // XP Management
-  Future<void> loadXpHistory() async {
+  Future<void> syncFromBackend() async {
     _setLoading(true);
     _setError(null);
 
     try {
-      final history = await ApiService.instance.getXpHistory();
-      _xpHistory = history;
-      _setError(null);
-    } catch (e) {
-      _setError('Error cargando historial XP: $e');
-    } finally {
-      _setLoading(false);
-    }
-  }
+      final dash = await ApiServiceGymbrot.getTodayDashboard();
 
-  Future<void> loadCurrentXp() async {
-    _setLoading(true);
-    _setError(null);
+      final userMap = dash['user'] as JsonMap? ?? {};
+      final goalsMap = dash['goals'] as JsonMap? ?? {};
+      final todayMap = dash['today'] as JsonMap? ?? {};
+      final rawMeals = dash['meals'] as List<dynamic>? ?? [];
 
-    try {
-      final xp = await ApiService.instance.getCurrentXp();
-      _currentXp = xp;
-      _setError(null);
-    } catch (e) {
-      _setError('Error cargando XP actual: $e');
-    } finally {
-      _setLoading(false);
-    }
-  }
+      _currentXp = (userMap['total_xp'] as num?)?.toInt() ?? 0;
+      _currentLevel = (userMap['current_level'] as num?)?.toInt() ?? 1;
+      _planTier = (userMap['plan_tier'] as String?) ?? 'free';
 
-  // Achievements Management
-  Future<void> loadAchievements() async {
-    _setLoading(true);
-    _setError(null);
+      _targetCaloriesIn =
+          (goalsMap['target_calories_in'] as num?)?.toInt() ?? 2000;
 
-    try {
-      final achievements = await ApiService.instance.getAchievements();
-      _achievements = achievements;
-      _setError(null);
-    } catch (e) {
-      _setError('Error cargando logros: $e');
-    } finally {
-      _setLoading(false);
-    }
-  }
+      final caloriesIn = (todayMap['calories_in'] as num?)?.toInt() ?? 0;
+      final caloriesOut = (todayMap['calories_out'] as num?)?.toInt() ?? 0;
+      final steps = (todayMap['steps'] as num?)?.toInt() ?? 0;
+      final xpEarnedToday = (todayMap['xp_earned'] as num?)?.toInt() ?? 0;
 
-  Future<void> loadAvailableAchievements() async {
-    _setLoading(true);
-    _setError(null);
+      _scansUsedToday = (todayMap['scans_used'] as num?)?.toInt() ?? 0;
+      _scansLimit = (todayMap['scans_limit'] as num?)?.toInt();
 
-    try {
-      final achievements = await ApiService.instance.getAvailableAchievements();
-      _availableAchievements = achievements;
-      _setError(null);
-    } catch (e) {
-      _setError('Error cargando logros disponibles: $e');
-    } finally {
-      _setLoading(false);
-    }
-  }
+      _backendTodayMeals =
+          rawMeals.map((e) => JsonMap.from(e as Map)).toList();
 
-  Future<bool> unlockAchievement(int achievementId) async {
-    _setLoading(true);
-    _setError(null);
+      _todayStats = DailyStatDto(
+        statId: 1,
+        userId: 1,
+        statDate: DateTime.now(),
+        caloriesIn: caloriesIn,
+        caloriesOut: caloriesOut,
+        steps: steps,
+        routinesCompleted: 0,
+        xpEarned: xpEarnedToday,
+      );
 
-    try {
-      final success =
-          await ApiService.instance.unlockAchievement(achievementId);
-      if (success) {
-        // Recargar logros después de desbloquear
-        await loadAchievements();
-        await loadCurrentXp();
-        _setError(null);
-        return true;
+      final today = DateTime.now();
+      final idx = _weeklyStats.indexWhere((s) =>
+          s.statDate.year == today.year &&
+          s.statDate.month == today.month &&
+          s.statDate.day == today.day);
+
+      if (idx != -1) {
+        _weeklyStats[idx] = _todayStats!;
       } else {
-        _setError('Error desbloqueando logro');
-        return false;
+        _weeklyStats.add(_todayStats!);
       }
     } catch (e) {
-      _setError('Error desbloqueando logro: $e');
+      _setError(e.toString().replaceFirst('Exception: ', ''));
+    } finally {
+      _setLoading(false);
+    }
+  }
+
+  Future<bool> undoMeal(int mealId) async {
+    try {
+      await ApiServiceGymbrot.undoMeal(mealId);
+      await syncFromBackend();
+      return true;
+    } catch (e) {
+      _setError(e.toString().replaceFirst('Exception: ', ''));
       return false;
-    } finally {
-      _setLoading(false);
     }
   }
 
-  // Challenges Management
-  Future<void> loadChallenges() async {
-    _setLoading(true);
-    _setError(null);
+  Future<void> loadTodayStats() async => syncFromBackend();
+  Future<void> loadCurrentXp() async => syncFromBackend();
+  Future<void> loadWeeklyStats() async {}
+  Future<void> loadXpHistory() async {}
+  Future<void> loadAchievements() async {}
+  Future<void> loadAvailableAchievements() async {}
+  Future<void> loadChallenges() async {}
+  Future<void> loadMyChallenges() async {}
+  Future<void> loadRewards() async {}
+  Future<void> loadMyRewards() async {}
 
-    try {
-      final challenges = await ApiService.instance.getChallenges();
-      _challenges = challenges;
-      _setError(null);
-    } catch (e) {
-      _setError('Error cargando desafíos: $e');
-    } finally {
-      _setLoading(false);
-    }
-  }
-
-  Future<void> loadMyChallenges() async {
-    _setLoading(true);
-    _setError(null);
-
-    try {
-      final myChallenges = await ApiService.instance.getMyChallenges();
-      _myChallenges = myChallenges;
-      _setError(null);
-    } catch (e) {
-      _setError('Error cargando mis desafíos: $e');
-    } finally {
-      _setLoading(false);
-    }
-  }
-
-  Future<bool> joinChallenge(int challengeId) async {
-    _setLoading(true);
-    _setError(null);
-
-    try {
-      final success = await ApiService.instance.joinChallenge(challengeId);
-      if (success) {
-        // Recargar mis desafíos después de unirse
-        await loadMyChallenges();
-        _setError(null);
-        return true;
-      } else {
-        _setError('Error uniéndose al desafío');
-        return false;
-      }
-    } catch (e) {
-      _setError('Error uniéndose al desafío: $e');
-      return false;
-    } finally {
-      _setLoading(false);
-    }
-  }
-
-  Future<bool> updateChallengeProgress(int challengeId, int progress) async {
-    _setLoading(true);
-    _setError(null);
-
-    try {
-      final success = await ApiService.instance
-          .updateChallengeProgress(challengeId, progress);
-      if (success) {
-        // Actualizar el progreso en la lista local
-        final index =
-            _myChallenges.indexWhere((c) => c.challengeId == challengeId);
-        if (index != -1) {
-          _myChallenges[index] =
-              _myChallenges[index].copyWith(progress: progress);
-        }
-        _setError(null);
-        return true;
-      } else {
-        _setError('Error actualizando progreso del desafío');
-        return false;
-      }
-    } catch (e) {
-      _setError('Error actualizando progreso del desafío: $e');
-      return false;
-    } finally {
-      _setLoading(false);
-    }
-  }
-
-  // Rewards Management
-  Future<void> loadRewards() async {
-    _setLoading(true);
-    _setError(null);
-
-    try {
-      final rewards = await ApiService.instance.getRewards();
-      _rewards = rewards;
-      _setError(null);
-    } catch (e) {
-      _setError('Error cargando recompensas: $e');
-    } finally {
-      _setLoading(false);
-    }
-  }
-
-  Future<void> loadMyRewards() async {
-    _setLoading(true);
-    _setError(null);
-
-    try {
-      final myRewards = await ApiService.instance.getMyRewards();
-      _myRewards = myRewards;
-      _setError(null);
-    } catch (e) {
-      _setError('Error cargando mis recompensas: $e');
-    } finally {
-      _setLoading(false);
-    }
-  }
-
-  Future<bool> redeemReward(int rewardId) async {
-    _setLoading(true);
-    _setError(null);
-
-    try {
-      final success = await ApiService.instance.redeemReward(rewardId);
-      if (success) {
-        // Recargar recompensas y XP después de canjear
-        await loadMyRewards();
-        await loadCurrentXp();
-        _setError(null);
-        return true;
-      } else {
-        _setError('Error canjeando recompensa');
-        return false;
-      }
-    } catch (e) {
-      _setError('Error canjeando recompensa: $e');
-      return false;
-    } finally {
-      _setLoading(false);
-    }
-  }
-
-  // Stats Management
-  Future<void> loadTodayStats() async {
-    _setLoading(true);
-    _setError(null);
-
-    try {
-      final stats = await ApiService.instance.getDailyStats(DateTime.now());
-      _todayStats = stats;
-      _setError(null);
-    } catch (e) {
-      _setError('Error cargando estadísticas de hoy: $e');
-    } finally {
-      _setLoading(false);
-    }
-  }
-
-  Future<void> loadWeeklyStats() async {
-    _setLoading(true);
-    _setError(null);
-
-    try {
-      final now = DateTime.now();
-      final startOfWeek = now.subtract(Duration(days: now.weekday - 1));
-      final endOfWeek = startOfWeek.add(const Duration(days: 6));
-
-      final stats =
-          await ApiService.instance.getStatsRange(startOfWeek, endOfWeek);
-      _weeklyStats = stats;
-      _setError(null);
-    } catch (e) {
-      _setError('Error cargando estadísticas semanales: $e');
-    } finally {
-      _setLoading(false);
-    }
-  }
-
+  Future<bool> unlockAchievement(int achievementId) async => false;
+  Future<bool> joinChallenge(int challengeId) async => false;
+  Future<bool> updateChallengeProgress(int challengeId, int progress) async =>
+      false;
+  Future<bool> redeemReward(int rewardId) async => false;
   Future<bool> updateDailyStats(DailyStatDto stats) async {
-    _setLoading(true);
-    _setError(null);
-
-    try {
-      final success = await ApiService.instance.updateDailyStats(stats);
-      if (success) {
-        _todayStats = stats;
-        _setError(null);
-        return true;
-      } else {
-        _setError('Error actualizando estadísticas');
-        return false;
-      }
-    } catch (e) {
-      _setError('Error actualizando estadísticas: $e');
-      return false;
-    } finally {
-      _setLoading(false);
-    }
+    _todayStats = stats;
+    notifyListeners();
+    return true;
   }
 
-  // Utility methods
-  void clearError() {
-    _setError(null);
+  void registerScannedMeal(MealAnalysis meal, {int xpReward = 30}) {
+    _todayMeals.insert(0, meal);
+    notifyListeners();
   }
 
-  // Getters for filtered data
-  List<UserChallengeDto> getActiveChallenges() {
-    return _myChallenges.where((c) => c.completedAt == null).toList();
-  }
+  void clearError() => _setError(null);
 
-  List<UserChallengeDto> getCompletedChallenges() {
-    return _myChallenges.where((c) => c.completedAt != null).toList();
-  }
+  List<UserChallengeDto> getActiveChallenges() =>
+      _myChallenges.where((c) => c.completedAt == null).toList();
 
-  List<UserRewardDto> getRedeemedRewards() {
-    return _myRewards.where((r) => r.status == 'redeemed').toList();
-  }
+  List<UserChallengeDto> getCompletedChallenges() =>
+      _myChallenges.where((c) => c.completedAt != null).toList();
 
-  List<UserRewardDto> getPendingRewards() {
-    return _myRewards.where((r) => r.status == 'pending').toList();
-  }
+  List<UserRewardDto> getRedeemedRewards() =>
+      _myRewards.where((r) => r.status == 'redeemed').toList();
 
-  // Calculate progress percentage for challenges
+  List<UserRewardDto> getPendingRewards() =>
+      _myRewards.where((r) => r.status == 'pending').toList();
+
   double getChallengeProgress(UserChallengeDto challenge) {
     if (challenge.challenge == null) return 0.0;
     return (challenge.progress / challenge.challenge!.goalValue)
         .clamp(0.0, 1.0);
   }
 
-  // Get total calories burned this week
-  int getWeeklyCaloriesBurned() {
-    return _weeklyStats.fold(0, (sum, stat) => sum + stat.caloriesOut);
-  }
+  int getWeeklyCaloriesBurned() =>
+      _weeklyStats.fold(0, (sum, stat) => sum + stat.caloriesOut);
 
-  // Get total calories consumed this week
-  int getWeeklyCaloriesConsumed() {
-    return _weeklyStats.fold(0, (sum, stat) => sum + stat.caloriesIn);
-  }
+  int getWeeklyCaloriesConsumed() =>
+      _weeklyStats.fold(0, (sum, stat) => sum + stat.caloriesIn);
 
-  // Get total steps this week
-  int getWeeklySteps() {
-    return _weeklyStats.fold(0, (sum, stat) => sum + stat.steps);
-  }
+  int getWeeklySteps() =>
+      _weeklyStats.fold(0, (sum, stat) => sum + stat.steps);
 
-  // Get total XP earned this week
-  int getWeeklyXpEarned() {
-    return _weeklyStats.fold(0, (sum, stat) => sum + (stat.xpEarned ?? 0));
-  }
+  int getWeeklyXpEarned() =>
+      _weeklyStats.fold(0, (sum, stat) => sum + (stat.xpEarned ?? 0));
 }
 
-// Extension para facilitar la creación de copias
 extension UserChallengeDtoExtension on UserChallengeDto {
   UserChallengeDto copyWith({
     int? userId,

@@ -1,11 +1,10 @@
-import 'package:flutter/material.dart';
+import 'package:flutter/foundation.dart';
 import '../models/routine_models.dart';
-import '../services/api_service.dart';
 
 class RoutineProvider with ChangeNotifier {
-  List<RoutineDto> _routines = [];
-  List<ExerciseDto> _exercises = [];
-  List<UserRoutineDto> _myRoutines = [];
+  final List<RoutineDto> _routines = [];
+  final List<ExerciseDto> _exercises = [];
+  final List<UserRoutineDto> _myRoutines = [];
   RoutineDto? _selectedRoutine;
   UserRoutineDto? _currentUserRoutine;
   bool _isLoading = false;
@@ -29,257 +28,139 @@ class RoutineProvider with ChangeNotifier {
     notifyListeners();
   }
 
-  // Cargar todas las rutinas
   Future<void> loadRoutines({RoutineLevel? level}) async {
     _setLoading(true);
     _setError(null);
-
-    try {
-      final routines = await ApiService.instance.getRoutines(level: level);
-      print('Rutinas recibidas: \\${routines.length}');
-      print('Contenido rutinas: \\${routines.map((r) => r.title).toList()}');
-      _routines = routines;
-      _setError(null);
-    } catch (e) {
-      _setError('Error cargando rutinas: $e');
-    } finally {
-      _setLoading(false);
-    }
+    _setLoading(false);
   }
 
-  // Cargar una rutina específica
   Future<void> loadRoutine(int id) async {
     _setLoading(true);
     _setError(null);
-
-    try {
-      final routine = await ApiService.instance.getRoutine(id);
-      if (routine != null) {
-        _selectedRoutine = routine;
-        _setError(null);
-      } else {
-        _setError('Rutina no encontrada');
-      }
-    } catch (e) {
-      _setError('Error cargando rutina: $e');
-    } finally {
-      _setLoading(false);
+    final match = _routines.where((r) => r.routineId == id).toList();
+    if (match.isNotEmpty) {
+      _selectedRoutine = match.first;
     }
+    _setLoading(false);
   }
 
-  // Cargar ejercicios
   Future<void> loadExercises({MuscleGroup? muscleGroup}) async {
     _setLoading(true);
     _setError(null);
-
-    try {
-      final exercises =
-          await ApiService.instance.getExercises(muscleGroup: muscleGroup);
-      _exercises = exercises;
-      _setError(null);
-    } catch (e) {
-      _setError('Error cargando ejercicios: $e');
-    } finally {
-      _setLoading(false);
-    }
+    _setLoading(false);
   }
 
-  // Cargar mis rutinas
   Future<void> loadMyRoutines() async {
-    _setLoading(true);
-    _setError(null);
-
-    try {
-      final myRoutines = await ApiService.instance.getMyRoutines();
-      _myRoutines = myRoutines;
-      _setError(null);
-    } catch (e) {
-      _setError('Error cargando mis rutinas: $e');
-    } finally {
-      _setLoading(false);
-    }
+    notifyListeners();
   }
 
-  // Cargar una rutina específica del usuario
   Future<void> loadMyRoutine(int userRoutineId) async {
-    _setLoading(true);
-    _setError(null);
-
-    try {
-      final userRoutine = await ApiService.instance.getMyRoutine(userRoutineId);
-      if (userRoutine != null) {
-        _currentUserRoutine = userRoutine;
-        _setError(null);
-      } else {
-        _setError('Rutina de usuario no encontrada');
-      }
-    } catch (e) {
-      _setError('Error cargando rutina de usuario: $e');
-    } finally {
-      _setLoading(false);
+    final match =
+        _myRoutines.where((r) => r.userRoutineId == userRoutineId).toList();
+    if (match.isNotEmpty) {
+      _currentUserRoutine = match.first;
+      notifyListeners();
     }
   }
 
-  // Iniciar una rutina
   Future<UserRoutineDto?> startRoutine(int routineId, int userId) async {
-    _setLoading(true);
-    _setError(null);
+    final match = _routines.where((r) => r.routineId == routineId).toList();
+    if (match.isEmpty) return null;
 
-    try {
-      final request = StartRoutineRequest(userId: userId, routineId: routineId);
-      final userRoutine = await ApiService.instance.startRoutine(request);
+    final routine = match.first;
+    final userRoutine = UserRoutineDto(
+      userRoutineId: DateTime.now().millisecondsSinceEpoch,
+      userId: userId,
+      routineId: routine.routineId,
+      routineTitle: routine.title,
+      routineDescription: routine.description,
+      startedAt: DateTime.now(),
+      xpEarned: 50,
+      caloriesBurned: 250,
+      durationMinutes: 30,
+      steps: const [],
+      exercises: routine.exercises,
+    );
 
-      if (userRoutine != null) {
-        _currentUserRoutine = userRoutine;
-        _myRoutines.add(userRoutine);
-        _setError(null);
-        return userRoutine;
-      } else {
-        _setError('Error iniciando rutina');
-        return null;
-      }
-    } catch (e) {
-      _setError('Error iniciando rutina: $e');
-      return null;
-    } finally {
-      _setLoading(false);
-    }
+    _currentUserRoutine = userRoutine;
+    _myRoutines.add(userRoutine);
+    notifyListeners();
+    return userRoutine;
   }
 
-  // Completar una rutina
   Future<bool> completeRoutine(int userRoutineId) async {
-    print(
-        'Intentando completar rutina con userRoutineId: $userRoutineId'); // DEBUG
-    _setLoading(true);
-    _setError(null);
-
-    try {
-      final response =
-          await ApiService.instance.completeRoutineWithResponse(userRoutineId);
-      print('Respuesta de completeRoutine: $response'); // DEBUG
-      if (response.success) {
-        // Actualizar la rutina en la lista
-        final index =
-            _myRoutines.indexWhere((r) => r.userRoutineId == userRoutineId);
-        if (index != -1) {
-          _myRoutines[index] = _myRoutines[index].copyWith(
-            completedAt: DateTime.now(),
-          );
-        }
-
-        if (_currentUserRoutine?.userRoutineId == userRoutineId) {
-          _currentUserRoutine = _currentUserRoutine!.copyWith(
-            completedAt: DateTime.now(),
-          );
-        }
-
-        _setError(null);
-        return true;
-      } else {
-        _setError(response.message ?? 'Error completando rutina');
-        return false;
-      }
-    } catch (e) {
-      print('Excepción en completeRoutine: $e'); // DEBUG
-      _setError('Error completando rutina: $e');
-      return false;
-    } finally {
-      _setLoading(false);
+    final index =
+        _myRoutines.indexWhere((r) => r.userRoutineId == userRoutineId);
+    if (index != -1) {
+      _myRoutines[index] = _myRoutines[index].copyWith(
+        completedAt: DateTime.now(),
+      );
     }
+    if (_currentUserRoutine?.userRoutineId == userRoutineId) {
+      _currentUserRoutine = _currentUserRoutine!.copyWith(
+        completedAt: DateTime.now(),
+      );
+    }
+    notifyListeners();
+    return true;
   }
 
-  // Completar un paso de la rutina
   Future<bool> completeStep(CompleteStepRequest request) async {
-    _setLoading(true);
-    _setError(null);
-
-    try {
-      final success = await ApiService.instance.completeStep(request);
-      if (success) {
-        // Actualizar el paso en la rutina actual
-        if (_currentUserRoutine != null) {
-          final stepIndex = _currentUserRoutine!.steps.indexWhere(
-            (s) => s.stepId == request.stepId,
-          );
-
-          if (stepIndex != -1) {
-            final updatedSteps =
-                List<UserRoutineStepDto>.from(_currentUserRoutine!.steps);
-            updatedSteps[stepIndex] = updatedSteps[stepIndex].copyWith(
-              isDone: true,
-              completedAt: DateTime.now(),
-              actualSets: request.actualSets,
-              actualReps: request.actualReps,
-              actualDurationSeconds: request.actualDurationSeconds,
-              notes: request.notes,
-            );
-
-            _currentUserRoutine =
-                _currentUserRoutine!.copyWith(steps: updatedSteps);
-          }
-        }
-
-        _setError(null);
-        return true;
-      } else {
-        _setError('Error completando paso');
-        return false;
+    if (_currentUserRoutine != null) {
+      final stepIndex = _currentUserRoutine!.steps.indexWhere(
+        (s) => s.stepId == request.stepId,
+      );
+      if (stepIndex != -1) {
+        final updatedSteps =
+            List<UserRoutineStepDto>.from(_currentUserRoutine!.steps);
+        updatedSteps[stepIndex] = updatedSteps[stepIndex].copyWith(
+          isDone: true,
+          completedAt: DateTime.now(),
+          actualSets: request.actualSets,
+          actualReps: request.actualReps,
+          actualDurationSeconds: request.actualDurationSeconds,
+          notes: request.notes,
+        );
+        _currentUserRoutine =
+            _currentUserRoutine!.copyWith(steps: updatedSteps);
+        notifyListeners();
       }
-    } catch (e) {
-      _setError('Error completando paso: $e');
-      return false;
-    } finally {
-      _setLoading(false);
     }
+    return true;
   }
 
-  // Seleccionar una rutina
   void selectRoutine(RoutineDto routine) {
     _selectedRoutine = routine;
     notifyListeners();
   }
 
-  // Limpiar rutina seleccionada
   void clearSelectedRoutine() {
     _selectedRoutine = null;
     notifyListeners();
   }
 
-  // Limpiar rutina actual del usuario
   void clearCurrentUserRoutine() {
     _currentUserRoutine = null;
     notifyListeners();
   }
 
-  // Limpiar error
-  void clearError() {
-    _setError(null);
-  }
+  void clearError() => _setError(null);
 
-  // Obtener rutinas por nivel
-  List<RoutineDto> getRoutinesByLevel(RoutineLevel level) {
-    return _routines.where((routine) => routine.level == level).toList();
-  }
+  List<RoutineDto> getRoutinesByLevel(RoutineLevel level) =>
+      _routines.where((routine) => routine.level == level).toList();
 
-  // Obtener ejercicios por grupo muscular
-  List<ExerciseDto> getExercisesByMuscleGroup(MuscleGroup muscleGroup) {
-    return _exercises
-        .where((exercise) => exercise.primaryMuscle == muscleGroup)
-        .toList();
-  }
+  List<ExerciseDto> getExercisesByMuscleGroup(MuscleGroup muscleGroup) =>
+      _exercises
+          .where((exercise) => exercise.primaryMuscle == muscleGroup)
+          .toList();
 
-  // Obtener rutinas activas (no completadas)
-  List<UserRoutineDto> getActiveRoutines() {
-    return _myRoutines.where((routine) => routine.completedAt == null).toList();
-  }
+  List<UserRoutineDto> getActiveRoutines() =>
+      _myRoutines.where((routine) => routine.completedAt == null).toList();
 
-  // Obtener rutinas completadas
-  List<UserRoutineDto> getCompletedRoutines() {
-    return _myRoutines.where((routine) => routine.completedAt != null).toList();
-  }
+  List<UserRoutineDto> getCompletedRoutines() =>
+      _myRoutines.where((routine) => routine.completedAt != null).toList();
 }
 
-// Extensiones para facilitar la creación de copias
 extension UserRoutineDtoExtension on UserRoutineDto {
   UserRoutineDto copyWith({
     int? userRoutineId,

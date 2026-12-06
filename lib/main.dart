@@ -41,9 +41,9 @@ class MyApp extends StatelessWidget {
       theme: AppTheme.lightTheme,
       home: const AuthWrapper(),
       routes: {
-        '/onboarding': (context) => OnboardingScreen(),
+        '/onboarding': (context) => const OnboardingFormScreen(),
         '/login': (context) => const LoginScreen(),
-        '/register': (context) => RegisterScreen(),
+        '/register': (context) => const RegisterScreen(),
         '/home': (context) => const MainScreen(),
         '/routines': (context) => const RoutineScreen(),
         '/achievements': (context) => const AchievementsScreen(),

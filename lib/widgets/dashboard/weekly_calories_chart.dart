@@ -51,7 +51,15 @@ class WeeklyCaloriesChart extends StatelessWidget {
                       sideTitles: SideTitles(
                         showTitles: true,
                         getTitlesWidget: (value, meta) {
-                          const days = ['Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb', 'Dom'];
+                          const days = [
+                            'Lun',
+                            'Mar',
+                            'Mié',
+                            'Jue',
+                            'Vie',
+                            'Sáb',
+                            'Dom'
+                          ];
                           final idx = value.toInt();
                           if (idx >= 0 && idx < days.length) {
                             return Text(days[idx]);

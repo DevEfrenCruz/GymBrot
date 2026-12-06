@@ -24,7 +24,8 @@ class DailyMetricsRow extends StatelessWidget {
       children: [
         Card(
           elevation: 4,
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+          shape:
+              RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
           color: AppTheme.cardColor,
           child: Padding(
             padding: const EdgeInsets.all(16.0),

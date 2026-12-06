@@ -19,7 +19,8 @@ class GamificationSummary extends StatelessWidget {
       children: [
         Card(
           elevation: 4,
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+          shape:
+              RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
           color: AppTheme.cardColor,
           child: Padding(
             padding: const EdgeInsets.all(16.0),
@@ -39,7 +40,8 @@ class GamificationSummary extends StatelessWidget {
                   mainAxisAlignment: MainAxisAlignment.spaceAround,
                   children: [
                     _buildXpStat('XP Total', '$currentXp', Icons.star),
-                    _buildXpStat('XP Esta Semana', '$weeklyXp', Icons.trending_up),
+                    _buildXpStat(
+                        'XP Esta Semana', '$weeklyXp', Icons.trending_up),
                   ],
                 ),
               ],
@@ -49,7 +51,8 @@ class GamificationSummary extends StatelessWidget {
         const SizedBox(height: 16),
         Card(
           elevation: 4,
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+          shape:
+              RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
           color: AppTheme.cardColor,
           child: Padding(
             padding: const EdgeInsets.all(16.0),
@@ -99,8 +102,8 @@ class GamificationSummary extends StatelessWidget {
         ),
         Text(
           label,
-          style: const TextStyle(
-              fontSize: 12, color: AppTheme.secondaryTextColor),
+          style:
+              const TextStyle(fontSize: 12, color: AppTheme.secondaryTextColor),
         ),
       ],
     );

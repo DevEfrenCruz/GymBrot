@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../providers/auth_provider.dart';
-import '../models/auth_models.dart';
 import '../views/onboarding.dart';
 
 class RegisterScreen extends StatefulWidget {
@@ -12,35 +11,71 @@ class RegisterScreen extends StatefulWidget {
 }
 
 class _RegisterScreenState extends State<RegisterScreen> {
+  final TextEditingController fullNameController = TextEditingController();
   final TextEditingController emailController = TextEditingController();
   final TextEditingController passwordController = TextEditingController();
   final TextEditingController confirmPasswordController =
       TextEditingController();
   final _formKey = GlobalKey<FormState>();
+  bool _acceptedTerms = false;
 
   @override
   void dispose() {
+    fullNameController.dispose();
     emailController.dispose();
     passwordController.dispose();
     confirmPasswordController.dispose();
     super.dispose();
   }
 
+  void _showLegalModal() {
+    showDialog(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Términos, Privacidad y Descargo Médico'),
+        content: const SingleChildScrollView(
+          child: Text(
+            '1. Tratamiento de Datos (LOPDP): Tus datos biométricos (peso, altura, edad) y registros alimenticios se utilizan exclusivamente para calcular tus metas nutricionales personalizadas. Puedes eliminar permanentemente tu cuenta y todos tus datos desde Ajustes en cualquier momento.\n\n'
+            '2. Descargo de Responsabilidad Nutricional: GymBrot utiliza inteligencia artificial para estimar calorías y macronutrientes con fines informativos y de bienestar general. Esta aplicación no sustituye el diagnóstico, consejo o tratamiento de un médico o nutricionista certificado.',
+            style: TextStyle(fontSize: 13, height: 1.4),
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: const Text('Entendido'),
+          ),
+        ],
+      ),
+    );
+  }
+
   void _register(BuildContext context) async {
     if (!_formKey.currentState!.validate()) return;
 
+    if (!_acceptedTerms) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text(
+              'Debes aceptar los Términos de Uso y la Política de Privacidad para continuar.'),
+          backgroundColor: Colors.orange,
+        ),
+      );
+      return;
+    }
+
+    final fullName = fullNameController.text.trim();
     final email = emailController.text.trim();
     final password = passwordController.text.trim();
 
     final authProvider = Provider.of<AuthProvider>(context, listen: false);
 
-    final request = RegisterRequest(
+    final success = await authProvider.registerWithTerms(
       email: email,
       password: password,
-      avatarUrl: null, // Por ahora no manejamos avatar
+      fullName: fullName,
+      acceptedTerms: _acceptedTerms,
     );
-
-    final success = await authProvider.register(request);
 
     if (success && mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
@@ -83,26 +118,45 @@ class _RegisterScreenState extends State<RegisterScreen> {
                 mainAxisAlignment: MainAxisAlignment.center,
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  // Logo y slogan
-                  const SizedBox(height: 32),
+                  const SizedBox(height: 20),
                   Center(
                     child: Image.asset(
                       'assets/logoGymBrot.png',
-                      height: 120,
+                      height: 100,
                     ),
                   ),
-                  const SizedBox(height: 24),
+                  const SizedBox(height: 16),
                   const Text(
-                    'Tu entrenador personal',
+                    'Crea tu cuenta en GymBrot',
                     textAlign: TextAlign.center,
                     style: TextStyle(
                       fontSize: 18,
                       color: Color(0xFF555555),
                     ),
                   ),
-                  const SizedBox(height: 48),
+                  const SizedBox(height: 32),
 
-                  // Campo de email
+                  TextFormField(
+                    controller: fullNameController,
+                    decoration: const InputDecoration(
+                      labelText: 'Nombre completo',
+                      prefixIcon: Icon(Icons.person),
+                      border: OutlineInputBorder(
+                        borderRadius: BorderRadius.all(Radius.circular(12)),
+                      ),
+                      filled: true,
+                      fillColor: Colors.white,
+                    ),
+                    textCapitalization: TextCapitalization.words,
+                    validator: (value) {
+                      if (value == null || value.trim().length < 2) {
+                        return 'Ingresa tu nombre completo';
+                      }
+                      return null;
+                    },
+                  ),
+                  const SizedBox(height: 16),
+
                   TextFormField(
                     controller: emailController,
                     decoration: const InputDecoration(
@@ -127,7 +181,6 @@ class _RegisterScreenState extends State<RegisterScreen> {
                   ),
                   const SizedBox(height: 16),
 
-                  // Campo de contraseña
                   TextFormField(
                     controller: passwordController,
                     decoration: const InputDecoration(
@@ -152,7 +205,6 @@ class _RegisterScreenState extends State<RegisterScreen> {
                   ),
                   const SizedBox(height: 16),
 
-                  // Campo de confirmar contraseña
                   TextFormField(
                     controller: confirmPasswordController,
                     decoration: const InputDecoration(
@@ -175,9 +227,31 @@ class _RegisterScreenState extends State<RegisterScreen> {
                       return null;
                     },
                   ),
-                  const SizedBox(height: 24),
+                  const SizedBox(height: 12),
 
-                  // Botón de registro
+                  CheckboxListTile(
+                    value: _acceptedTerms,
+                    onChanged: (val) {
+                      setState(() {
+                        _acceptedTerms = val ?? false;
+                      });
+                    },
+                    controlAffinity: ListTileControlAffinity.leading,
+                    contentPadding: EdgeInsets.zero,
+                    title: GestureDetector(
+                      onTap: _showLegalModal,
+                      child: const Text(
+                        'Acepto los Términos de Uso, Política de Privacidad (LOPDP) y el Descargo Nutricional.',
+                        style: TextStyle(
+                          fontSize: 13,
+                          decoration: TextDecoration.underline,
+                          color: Color(0xFF007BFF),
+                        ),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 16),
+
                   Consumer<AuthProvider>(
                     builder: (context, authProvider, child) {
                       return ElevatedButton(
@@ -210,7 +284,6 @@ class _RegisterScreenState extends State<RegisterScreen> {
                   ),
                   const SizedBox(height: 16),
 
-                  // Enlace para login
                   TextButton(
                     onPressed: () {
                       Navigator.pop(context);
