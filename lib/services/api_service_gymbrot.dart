@@ -18,7 +18,10 @@ class UnauthorizedException implements Exception {
 }
 
 class ApiServiceGymbrot {
+ static const String _envUrl = String.fromEnvironment('API_URL');
+
   static String get baseUrl {
+    if (_envUrl.isNotEmpty) return _envUrl;
     if (kIsWeb) return 'http://127.0.0.1:8000';
     if (Platform.isAndroid) return 'http://10.0.2.2:8000';
     return 'http://127.0.0.1:8000';
@@ -143,19 +146,36 @@ class ApiServiceGymbrot {
       await http.MultipartFile.fromPath('file', imageFile.path),
     );
 
-    final streamed = await request.send();
-    final res = await http.Response.fromStream(streamed);
-    final data = jsonDecode(utf8.decode(res.bodyBytes)) as JsonMap;
+    try {
+      final streamed = await request.send().timeout(const Duration(seconds: 65));
+      final res = await http.Response.fromStream(streamed);
+      final rawBody = utf8.decode(res.bodyBytes);
 
-    if (res.statusCode == 200) return data;
-    if (res.statusCode == 403) {
-      throw QuotaExceededException(
-        data['detail'] ?? 'Límite diario de escaneos alcanzado',
-      );
+      JsonMap data = {};
+      try {
+        data = jsonDecode(rawBody) as JsonMap;
+      } catch (_) {
+        throw Exception(
+          'Error del servidor (${res.statusCode}). Intenta de nuevo.',
+        );
+      }
+
+      if (res.statusCode == 200) return data;
+      if (res.statusCode == 403) {
+        throw QuotaExceededException(
+          data['detail'] ?? 'Límite diario de escaneos alcanzado',
+        );
+      }
+      throw Exception(data['detail'] ?? 'Error al analizar la imagen');
+    } on QuotaExceededException {
+      rethrow;
+    } catch (e) {
+      if (e.toString().contains('TimeoutException')) {
+        throw Exception('El servidor tardó demasiado en responder. Intenta de nuevo.');
+      }
+      rethrow;
     }
-    throw Exception(data['detail'] ?? 'Error al analizar la imagen');
   }
-
   static Future<JsonMap> confirmMeal({
     required String dishName,
     required int baseCalories,

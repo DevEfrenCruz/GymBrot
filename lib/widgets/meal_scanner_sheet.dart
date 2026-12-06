@@ -135,9 +135,9 @@ class _MealScannerSheetState extends State<MealScannerSheet> {
       if (!mounted) return;
       await context.read<ProgressProvider>().syncFromBackend();
 
-      final xpEarned = confirmRes['xp_earned'] ?? 30;
-      final finalCal =
-          confirmRes['meal']?['calories'] ?? (baseCalories * _portionMultiplier).round();
+      final xpEarned = confirmRes['xp_awarded'] ?? 30;
+      final finalCal = confirmRes['final_calories'] ??
+          (baseCalories * _portionMultiplier).round();
 
       if (!mounted) return;
       Navigator.pop(context);
